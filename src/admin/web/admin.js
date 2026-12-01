@@ -1096,6 +1096,16 @@
         metricsHelp.querySelector('summary').focus();
       }
     });
+    for (const searchId of ['device-search', 'session-search', 'risk-search']) {
+      const input = document.getElementById(searchId);
+      if (!input) continue;
+      const unlock = () => input.removeAttribute('readonly');
+      input.addEventListener('pointerdown', unlock);
+      input.addEventListener('focus', unlock);
+      input.addEventListener('blur', () => {
+        if (!input.value) input.setAttribute('readonly', '');
+      });
+    }
     document.getElementById('device-search').addEventListener('input', (event) => {
       state.devices.search = event.target.value.trim();
       state.devices.offset = 0;
