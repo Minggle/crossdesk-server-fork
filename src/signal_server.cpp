@@ -219,6 +219,9 @@ SignalServer::SignalServer(uint16_t port, std::string certs_dir,
       transmission_manager_, device_db_manager_.get(), nullptr,
       CreateIceServerConfigIssuer(), nullptr, source_rate);
   signal_negotiation_->SetSessionRecovery(session_recovery_.get());
+  account_service_ = std::make_unique<AccountService>(
+      db_path, device_db_manager_.get(), signal_negotiation_->AuthLimiter());
+  signal_negotiation_->SetAccountService(account_service_.get());
   signal_negotiation_->SetSendMsgCallback(std::bind(&SignalServer::SendMsg,
                                                     this, std::placeholders::_1,
                                                     std::placeholders::_2));
@@ -1630,6 +1633,26 @@ void SignalServer::ProcessMessage(
       return SubmitCredentialWork(hdl, state, std::move(work),
                                   std::move(admit), std::move(expire));
     };
+    if (type == "account_request") {
+      // Accounts are layered on proven device identities. Never trust the
+      // device_id/user_id carried in an account request as the caller identity.
+      const auto device = transmission_manager_->GetVerifiedDeviceId(hdl);
+      const auto source = state->source_address;
+      json failure = {{"type", "account_response"}, {"ok", false}, {"error", "busy"}};
+      if (j.contains("request_id") && j["request_id"].is_string()) failure["request_id"] = j["request_id"];
+      if (j.contains("action") && j["action"].is_string()) failure["action"] = j["action"];
+      auto rejected = [this, hdl, failure] { SendMsg(hdl, failure); };
+      auto work = [this, hdl, j, device, source]() -> std::function<void()> {
+        auto reply = account_service_->Handle(j, device, source);
+        return [this, hdl, device, reply = std::move(reply)] {
+          if (transmission_manager_->GetVerifiedDeviceId(hdl) == device)
+            SendMsg(hdl, reply);
+        };
+      };
+      if (!dispatch(std::move(work), [] { return 0; }, rejected)) rejected();
+      mark_activity();
+      return;
+    }
     bool valid = false;
     switch (HASH_STRING_PIECE(type.c_str())) {
       case "login"_H:

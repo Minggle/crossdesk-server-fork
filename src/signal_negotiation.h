@@ -23,6 +23,7 @@
 
 using nlohmann::json;
 class SessionRecovery;
+class AccountService;
 
 class SignalNegotiation {
  public:
@@ -80,6 +81,7 @@ class SignalNegotiation {
   void OnTemporaryControllerDisconnect(const std::string& user_id);
   void ForgetPasswordChangeResults(const std::string& device_id);
   void SetSessionRecovery(SessionRecovery* recovery) { recovery_ = recovery; }
+  void SetAccountService(AccountService* accounts) { accounts_ = accounts; }
   std::shared_ptr<DeviceAuthLimiter> AuthLimiter() const { return device_auth_limiter_; }
 
  private:
@@ -159,6 +161,7 @@ class SignalNegotiation {
   bool ConfirmDelivery(const DeliveryKey& key, websocketpp::connection_hdl host,
                        const std::string& delivery_id);
   SessionRecovery* recovery_ = nullptr;
+  AccountService* accounts_ = nullptr;
 };
 
 #endif

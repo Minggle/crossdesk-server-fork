@@ -1,4 +1,5 @@
 #include "signal_negotiation.h"
+#include "account/account_service.h"
 #include "controller_identity.h"
 #include "session_recovery.h"
 
@@ -203,6 +204,23 @@ void SignalNegotiation::AuthenticateDevice(
     const CredentialDispatch& dispatch, std::function<void()> on_verified,
     const std::string& bind_login_key) {
   SetFailure(failure, "AUTHENTICATION_FAILED", "Authentication failed");
+  if (operation == DeviceAuthLimiter::Operation::RemoteConnection &&
+      password.rfind("cdat_", 0) == 0) {
+    const auto controller = transmission_manager_->GetVerifiedDeviceId(hdl);
+    RunCredentialWork(hdl, source_address, failure,
+        [this, hdl, device_id, password, controller, failure,
+         on_verified = std::move(on_verified)]() -> std::function<void()> {
+          const bool accepted = accounts_ &&
+              accounts_->ConsumeTicket(password, device_id, controller);
+          return [this, hdl, controller, failure, accepted, on_verified] {
+            if (accepted && !controller.empty() &&
+                transmission_manager_->GetVerifiedDeviceId(hdl) == controller)
+              on_verified();
+            else send_msg_(hdl, failure);
+          };
+        }, dispatch);
+    return;
+  }
   if (!ValidDeviceCredentials(device_id, password) ||
       IsTemporaryControllerId(device_id)) {
     send_msg_(hdl, failure);
