@@ -2,7 +2,7 @@
 
 [Project overview](../README_EN.md) · [中文](ADMIN.md)
 
-[Enable the dashboard](#admin) · [Separate admin port](#separate-port) · [Risk controls](#device-risk-controls) · [Daily activity](#daily-active-controllers) · [Authentication](#refresh-and-authentication) · [Device data requests](#device-data-requests)
+[Enable the dashboard](#admin) · [Separate admin port](#separate-port) · [Risk controls](#device-risk-controls) · [Daily activity](#daily-active-controllers) · [Connection quality](#connection-quality) · [Authentication](#refresh-and-authentication) · [Device data requests](#device-data-requests)
 
 <a id="admin"></a>
 
@@ -20,7 +20,7 @@ Open **About → Server update** to check for and install a stable server releas
 | Active Sessions → Disconnect | Confirm to disconnect the selected session; devices stay online |
 | Refresh lists / Logout | Refresh manually / sign out |
 
-Wide screens show a sidebar. On narrower screens, scroll the navigation bar horizontally to reach all pages. The navigation includes **Overview** (`/admin/overview`) for clients and active sessions, **Server resources** (`/admin/resources`) for host metrics, process metrics and connection limits, **Data management** (`/admin/data`) for querying, exporting and cleaning device records; **Risk controls** (`/admin/risk`) for password restrictions; **Announcements** (`/admin/announcements`) for editing and publishing announcements, **Settings** (`/admin/settings`) for refresh preferences and server connection limits, and **About** (`/admin/about`) for the server version, project description, license and project links. Each page supports direct links, reloads and browser back/forward navigation. If authentication is required, signing in opens the originally requested page. `/admin` continues to show the overview by default.
+Wide screens show a sidebar. On narrower screens, scroll the navigation bar horizontally to reach all pages. The navigation includes **Overview** (`/admin/overview`) for clients and active sessions, **Connection quality** (`/admin/connection-quality`) for direct and relay statistics by controller type, **Server resources** (`/admin/resources`) for host metrics, process metrics and connection limits, **Data management** (`/admin/data`) for querying, exporting and cleaning device records; **Risk controls** (`/admin/risk`) for password restrictions; **Announcements** (`/admin/announcements`) for editing and publishing announcements, **Settings** (`/admin/settings`) for refresh preferences and server connection limits, and **About** (`/admin/about`) for the server version, project description, license and project links. Each page supports direct links, reloads and browser back/forward navigation. If authentication is required, signing in opens the originally requested page. `/admin` continues to show the overview by default.
 
 <a id="separate-port"></a>
 
@@ -103,11 +103,32 @@ Collection starts when the feature is enabled: earlier dates display `—`, and 
 
 Web and CLI temporary identities, presence and historical associations are removed on disconnect, so they leave no offline device entry. Today's and yesterday's activity contributions are preserved. Background batches clean legacy and interrupted offline temporary records.
 
+### Connection quality
+
+Open **Connection quality** (`/admin/connection-quality`) and select All, PC, Mobile or Web. Choose Today, Yesterday or Last 7 days (including today). Each successful join with a new `route_generation` counts once on its start date in Beijing time (UTC+8). A new join from the same device counts again. Logins, failed authentication and resumed sessions add no joins.
+
+The controller at join time determines the category, regardless of the host or which peer reports a route first. Web covers `web-*` IDs. Native clients use the device ID without the `C-` prefix. Mobile covers iOS and Android, and PC covers other native platforms. If the platform is unavailable, the server uses the most recent daily activity category or defaults to PC. All includes CLI and unclassified joins from before the upgrade. Category counts start at upgrade time. Each rate uses only the connections in the selected group.
+
+| Metric | Numerator | Denominator |
+| --- | --- | --- |
+| Overall direct rate | Connections that started direct or switched to direct later | Connections with a reported route |
+| Initial direct rate | Connections whose first reported route was direct | Connections with a reported route |
+| Relay-to-direct rate | Connections that switched from relay to direct | Initially relayed connections |
+| Route reporting rate | Connections with a reported route | All new joins |
+
+A zero denominator displays as `—`. The seven-day view sums counts before calculating rates. The bar includes all new connections and shows unreported routes separately. Connections that switch from relay to direct count only in the direct segment. Direct routes include LAN and IPv6 paths. Relay counts include forced TURN. Route reports alone cannot identify attempts or successes of the active UDP hole-punching algorithm.
+
+Counters follow the first peer to report a valid route. Each connection counts as direct at most once. A switch to direct counts toward the original join date. The live session view still prefers the host’s current route. After a server restart, restored connections only update the live route.
+
+Admin endpoints `/api/admin/stats` and `/api/admin/overview` keep the overall counts in `stats.connection_stats` and expose the categories under `by_kind.pc`, `by_kind.mobile` and `by_kind.web`. Each series includes `started_at`, `today`, `yesterday` and `last_7_days`. Each period includes `total`, `initial_direct`, `initial_relay`, `relay_to_direct` and `partial`. Periods entirely before the corresponding collection start return `null`. Public statistics omit this data.
+
+The dashboard reads live counters from memory. The server saves changed days in a batch every five minutes and on normal shutdown. A crash can lose changes since the last successful save. SQLite retains 90 calendar days of daily aggregates without device IDs, IP addresses or individual route records.
+
 ### Refresh and authentication
 
 On wider screens, device and session lists appear side by side with search and pagination kept visible. Each session shows its controllers pointing to the controlled device. Each controller has a direct, relay or unreported route. Sessions with some controllers recovering show the recovery count. A separate session ID appears when it differs from the device ID. Disconnecting a session ends it for all its controllers. Mobile layouts keep search and client-type selection available, group platform/version/sort controls under filters, and show compact records or cards with touch-friendly actions.
 
-Overview and Server resources load once when opened and default to manual refresh. In **Settings**, enable auto-refresh and choose an interval of 5, 10, 15, 30 or 60 seconds. The browser saves this preference and shares it across tabs for the same dashboard. With auto-refresh enabled, only visible pages poll, and the overview updates displayed durations every second. Admin sessions are held in memory, expire after 8 hours by default, and require a new login after a server restart. Dashboard login cookies require HTTPS.
+Overview, Connection quality and Server resources load once when opened and default to manual refresh. In **Settings**, enable auto-refresh and choose an interval of 5, 10, 15, 30 or 60 seconds. The browser saves this preference and shares it across tabs for the same dashboard. With auto-refresh enabled, only visible pages poll, and the overview updates displayed durations every second. Admin sessions are held in memory, expire after 8 hours by default, and require a new login after a server restart. Dashboard login cookies require HTTPS.
 
 Admin login starts a 15-minute cooldown after 5 failures from one source IP or 20 failures across all sources within 15 minutes. Wrong usernames and passwords share these budgets. Changing usernames, cookies or connections does not reset failures, and successful logins do not clear unexpired failures. During cooldown, credentials are not verified and no session cookie is issued; the API returns `429 too_many_login_attempts`, a `Retry-After` header and JSON `retry_after` in seconds. The login page displays the wait time. Rejected requests do not extend cooldown, and existing admin sessions remain valid.
 

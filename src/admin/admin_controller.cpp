@@ -56,6 +56,7 @@ void AddCapacityFields(nlohmann::json& result, const AdminConnectionCapacity& ca
 bool IsAdminPagePath(std::string path) {
   if (!path.empty() && path.back() == '/') path.pop_back();
   return path == "/admin" || path == "/admin/overview" ||
+         path == "/admin/connection-quality" ||
          path == "/admin/resources" || path == "/admin/data" ||
          path == "/admin/settings" || path == "/admin/about" ||
          path == "/admin/announcements" || path == "/admin/risk";
@@ -1011,6 +1012,7 @@ nlohmann::json AdminController::BuildAdminStats(const AdminHttpRequest& request)
   if (sample_resources_) stats["resources"] = BuildResources(request.capacity);
   stats["daily_active_controllers"] = db_ ? db_->GetDailyControllerStats()
                                         : nlohmann::json(nullptr);
+  stats["connection_stats"] = db_ ? db_->GetConnectionStats() : nlohmann::json(nullptr);
   return stats;
 }
 

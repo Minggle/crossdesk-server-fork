@@ -30,6 +30,8 @@ If your AI assistant can read this repository, copy the prompt below and replace
 
 Clients try a direct P2P connection first and use TURN when a relay is needed. Compose starts Coturn alongside signaling. Native deployments can use an existing TURN server.
 
+**Wake on LAN** uses the existing WSS service. Upgrade the server before the desktop clients. An online client on the target subnet sends wake packets. No extra listener or database migration is required. Relays must sign in with device keys. Mobile controllers can use their persistent ID login. Both server and relay verify the request against the pairing key approved by the relay. Relay grants are held in memory and expire on disconnect or lease expiry.
+
 <a id="deployment"></a>
 <a id="deploy-without-docker"></a>
 
@@ -100,6 +102,12 @@ In the desktop client, open **Settings → General → Self-Hosted Config**, ent
 
 [Certificate files, trust commands, and platform setup](docs/DEPLOYMENT_EN.md#clients)
 
+### Remote power routing
+
+The server automatically routes ID power requests when both endpoints negotiate a supported protocol version. No server configuration is required. LAN connections and wake relays operate independently.
+
+Both devices must sign in with device keys on the same service. The server verifies the target’s permanent connection password. On first use it returns the signed-in target’s public key to the controller. The controller signs a command bound to that key. The server checks the signature and forwards the command without the password. The target must enable remote shutdown and restart locally. Any existing trusted-device restriction still applies. The server has no offline queue or administrative broadcast. Revoking permission on the target cannot undo a request already submitted to the OS.
+
 <a id="admin"></a>
 
 ## Admin dashboard
@@ -111,6 +119,7 @@ Once the updater is running, open **About → Server update**, check for a relea
 | Page | Purpose |
 | --- | --- |
 | Overview | Online desktop, mobile, Web and CLI clients, daily active controllers, client filters, and active session disconnection |
+| [Connection quality](docs/ADMIN_EN.md#connection-quality) | Overall and initial direct rates, relay-to-direct rates, and route reporting rates for PC, mobile and Web controllers |
 | Server resources | CPU, memory, network traffic, and signaling connection capacity |
 | Data management | Exact-device queries, JSON summary export, and cleanup with password confirmation |
 | Risk controls | Review and manage password authentication restrictions |
