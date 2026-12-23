@@ -181,6 +181,7 @@ class SignalNegotiation {
   };
   std::map<websocketpp::connection_hdl, std::map<std::string, InviteRequests>,
            std::owner_less<websocketpp::connection_hdl>> invite_requests_;
+  std::string delivery_prefix_;
   uint64_t delivery_sequence_ = 0, receipts_ = 0, delivery_timeouts_ = 0, first_frames_ = 0;
   std::vector<int64_t> frame_times_ms_, receipt_times_ms_;
   std::set<websocketpp::connection_hdl, std::owner_less<websocketpp::connection_hdl>> receipt_hosts_;

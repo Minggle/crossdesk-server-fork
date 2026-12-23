@@ -107,6 +107,18 @@ SignalNegotiation::SignalNegotiation(
                                      DeviceAuthLimiter::Policy::Exponential)),
       credential_work_limiter_(DeviceAuthLimiter::Clock::now,
                                source_credential_limit) {
+  unsigned char nonce[8]{};
+  if (RAND_bytes(nonce, sizeof(nonce)) == 1) {
+    std::ostringstream prefix;
+    prefix << std::hex << std::setfill('0');
+    for (unsigned char byte : nonce) {
+      prefix << std::setw(2) << static_cast<unsigned int>(byte);
+    }
+    delivery_prefix_ = prefix.str();
+  } else {
+    delivery_prefix_ = std::to_string(
+        std::chrono::system_clock::now().time_since_epoch().count());
+  }
   power_ = std::make_unique<PowerRouter>(*this);
 }
 
@@ -844,7 +856,7 @@ bool SignalNegotiation::join_transmission(websocketpp::connection_hdl hdl,
 
         deliveries_.erase(key);
         if (!request_id.empty()) {
-          const auto id = std::to_string(++delivery_sequence_);
+          const auto id = delivery_prefix_ + "." + std::to_string(++delivery_sequence_);
           deliveries_.emplace(key, Delivery{hdl, host_hdl, request_id, id,
                                              std::chrono::steady_clock::now()});
           message["delivery_id"] = id;
